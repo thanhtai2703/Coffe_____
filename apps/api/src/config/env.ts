@@ -7,6 +7,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(3001),
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   JWT_SECRET: z.string().min(32).default("dev-secret-change-me-dev-secret-change-me"),
+  PAYMENT_WEBHOOK_SECRET: z.string().min(8).default("whsec_dev_change_me"),
   COOKIE_SECURE: z.coerce.boolean().default(false)
 });
 

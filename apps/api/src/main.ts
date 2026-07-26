@@ -5,7 +5,7 @@ import { RequestIdInterceptor } from "./common/interceptors/request-id.intercept
 import { env } from "./config/env.js";
 import { AppModule } from "./app.module.js";
 
-const app = await NestFactory.create(AppModule, { bufferLogs: true });
+const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
 
 app.setGlobalPrefix("v1");
 app.useGlobalFilters(new ApiExceptionFilter());
