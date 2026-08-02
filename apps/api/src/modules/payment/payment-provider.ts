@@ -83,4 +83,26 @@ export class PaymentProvider {
   createRefund(input: { paymentRef: string; amountVnd: number }) {
     return { id: id("re"), providerRef: input.paymentRef, amountVnd: input.amountVnd, status: "succeeded" as const };
   }
+
+  /**
+   * Off-session charge against a saved payment method (Stripe:
+   * off_session + confirm). Simulated: a payment method ref that starts with
+   * "pm_fail" declines, "pm_expired" reports an expired card — enough to drive
+   * dunning tests without a live provider. Real impl passes an idempotency key.
+   */
+  chargeOffSession(input: {
+    paymentMethodRef: string;
+    amountVnd: number;
+    idempotencyKey: string;
+  }):
+    | { ok: true; providerRef: string }
+    | { ok: false; failureCode: string; failureMessage: string } {
+    if (input.paymentMethodRef.startsWith("pm_fail")) {
+      return { ok: false, failureCode: "card_declined", failureMessage: "The card was declined." };
+    }
+    if (input.paymentMethodRef.startsWith("pm_expired")) {
+      return { ok: false, failureCode: "expired_card", failureMessage: "The card has expired." };
+    }
+    return { ok: true, providerRef: id("pi") };
+  }
 }

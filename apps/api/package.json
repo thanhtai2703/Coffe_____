@@ -12,7 +12,7 @@
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed/catalog.ts && tsx src/db/seed/coupons.ts",
+    "db:seed": "tsx src/db/seed/catalog.ts && tsx src/db/seed/coupons.ts && tsx src/db/seed/admin.ts",
     "db:studio": "drizzle-kit studio --config drizzle.config.ts"
   },
   "dependencies": {

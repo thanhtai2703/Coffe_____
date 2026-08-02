@@ -32,7 +32,7 @@ export class IdempotencyService {
    *  - A dead in_progress row (crashed handler) older than the TTL is reclaimed.
    */
   async run<T>(
-    input: { key: string; endpoint: string; userId?: string; body: unknown },
+    input: { key: string; endpoint: string; userId?: string | undefined; body: unknown },
     handler: () => Promise<IdempotentResult<T>>
   ): Promise<IdempotentResult<T>> {
     const requestHash = hashBody(input.body);

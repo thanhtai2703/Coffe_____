@@ -36,7 +36,8 @@ export function allocate(total: number, weights: number[]): number[] {
 
   const result = [...floored];
   for (let k = 0; remainder > 0 && order.length > 0; k++, remainder--) {
-    result[order[k % order.length].i] += 1;
+    const target = order[k % order.length]!.i;
+    result[target] = (result[target] ?? 0) + 1;
   }
   return result;
 }

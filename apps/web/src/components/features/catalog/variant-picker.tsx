@@ -1,13 +1,21 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { availableValues, type ProductDetail, type VariantSummary } from "@rangxay/contracts";
+import {
+  availableValues,
+  subscriptionUnitPrice,
+  type ProductDetail,
+  type VariantSummary
+} from "@rangxay/contracts";
 import { api } from "@/lib/api-client";
 import { formatVnd, statusLabel } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
+import { SubscribeDialog } from "@/components/features/subscription/subscribe-dialog";
+
+const SUB_DISCOUNT = 5;
 
 export function VariantPicker({ product }: { product: ProductDetail }) {
   const router = useRouter();
@@ -43,6 +51,9 @@ export function VariantPicker({ product }: { product: ProductDetail }) {
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   }
 
+  const [mode, setMode] = useState<"once" | "subscribe">("once");
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
+
   const addMutation = useMutation({
     mutationFn: () => api.addCartItem({ variantId: selectedVariant.id, quantity: 1 }),
     onSuccess: (cart) => {
@@ -50,6 +61,9 @@ export function VariantPicker({ product }: { product: ProductDetail }) {
       window.dispatchEvent(new Event("cart:open"));
     }
   });
+
+  const subPrice = subscriptionUnitPrice(selectedVariant.priceVnd, SUB_DISCOUNT);
+  const isBuyable = selectedVariant.availability.status !== "sold_out";
 
   return (
     <div className="pdp-info">
@@ -108,15 +122,55 @@ export function VariantPicker({ product }: { product: ProductDetail }) {
         ) : null}
       </div>
 
-      {selectedVariant.availability.status === "sold_out" ? (
+      {!isBuyable ? (
         <Button type="button" variant="secondary">
           Thong bao khi co hang
         </Button>
       ) : (
-        <Button type="button" disabled={addMutation.isPending} onClick={() => addMutation.mutate()}>
-          {addMutation.isPending ? "Dang them..." : "Them vao gio"}
-        </Button>
+        <>
+          <fieldset className="purchase-mode">
+            <label className={mode === "once" ? "active" : ""}>
+              <input type="radio" name="mode" checked={mode === "once"} onChange={() => setMode("once")} />
+              <span>Mua một lần</span>
+              <strong>{formatVnd(selectedVariant.priceVnd)}</strong>
+            </label>
+            <label className={mode === "subscribe" ? "active" : ""}>
+              <input type="radio" name="mode" checked={mode === "subscribe"} onChange={() => setMode("subscribe")} />
+              <span>
+                Đăng ký định kỳ <em>-{SUB_DISCOUNT}%</em>
+              </span>
+              <strong>{formatVnd(subPrice)}</strong>
+            </label>
+            {mode === "subscribe" ? (
+              <ul className="purchase-benefits">
+                <li>Giảm {SUB_DISCOUNT}% mọi đơn</li>
+                <li>Luôn nhận cà phê mới rang</li>
+                <li>Bỏ qua hoặc hủy bất cứ lúc nào</li>
+              </ul>
+            ) : null}
+          </fieldset>
+
+          {mode === "once" ? (
+            <Button type="button" disabled={addMutation.isPending} onClick={() => addMutation.mutate()}>
+              {addMutation.isPending ? "Dang them..." : "Them vao gio"}
+            </Button>
+          ) : (
+            <Button type="button" onClick={() => setSubscribeOpen(true)}>
+              Đăng ký định kỳ
+            </Button>
+          )}
+        </>
       )}
+
+      {subscribeOpen ? (
+        <SubscribeDialog
+          variantId={selectedVariant.id}
+          productName={product.name}
+          variantLabel={selectedVariant.sku}
+          unitPriceVnd={subPrice}
+          onClose={() => setSubscribeOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

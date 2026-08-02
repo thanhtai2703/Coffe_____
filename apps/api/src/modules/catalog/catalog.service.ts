@@ -18,6 +18,12 @@ export class CatalogService {
     return this.catalog.listProducts(filters);
   }
 
+  async search(query: string) {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return { items: [] };
+    return { items: await this.catalog.search(trimmed) };
+  }
+
   async getProduct(slug: string): Promise<ProductDetail> {
     const product = await this.catalog.getProductBySlug(slug);
     if (!product) {

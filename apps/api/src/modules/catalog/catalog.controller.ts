@@ -11,6 +11,11 @@ export class CatalogController {
     return this.catalog.listProducts(parseProductFilters(query));
   }
 
+  @Get("search")
+  search(@Query("q") q: string) {
+    return this.catalog.search(q ?? "");
+  }
+
   @Get("products/:slug")
   getProduct(@Param("slug") slug: string) {
     return this.catalog.getProduct(slug);

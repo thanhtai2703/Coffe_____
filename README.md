@@ -12,6 +12,12 @@ This repository now contains the Phase 1 catalog skeleton:
 - `infra/compose.yml`: local Postgres + Redis.
 - `docs/adr/0001-inventory-availability-view.md`: inventory view decision.
 - `docs/adr/0002-cart-merge-max-quantity.md`: cart merge duplicate quantity decision.
+- `docs/adr/0003-reservation-ttl.md`: reservation TTL vs. direct stock decrement.
+- `docs/adr/0004-pessimistic-lock-reservation.md`: pessimistic lock vs. optimistic/serializable.
+- `docs/adr/0005-webhook-source-of-truth.md`: payment webhook is the source of truth.
+- `docs/adr/0006-audit-log-in-service-layer.md`: audit log in service layer + server-side permissions.
+- `docs/adr/0007-snapshot-order-data.md`: snapshot into orders instead of foreign keys.
+- `docs/adr/0008-anchor-day-1-28.md`: constrain subscription anchor_day to 1–28.
 
 Run locally:
 
@@ -42,6 +48,75 @@ Phase 2 cart/auth routes:
 - `DELETE /v1/cart`
 - `POST /v1/cart/merge`
 - `GET|POST|PATCH|DELETE /v1/addresses`
+
+Phase 3 checkout/payment routes:
+
+- `POST /v1/orders` (requires `Idempotency-Key`)
+- `GET /v1/orders` (my orders)
+- `GET /v1/orders/:number`
+- `POST /v1/orders/lookup` (guest lookup by email + number)
+- `POST /v1/webhooks/stripe` (signed, raw-body)
+- `POST /v1/payments/simulate` (dev-only, drives the webhook path)
+
+Web routes: `/checkout`, `/orders`, `/orders/[number]`, `/orders/[number]/confirmation`, `/orders/lookup`.
+
+Phase 4 admin routes (all under `/v1/admin`, guarded by `PermissionGuard`):
+
+- `GET /v1/admin/dashboard`
+- `GET /v1/admin/orders`, `GET /v1/admin/orders/:number`
+- `POST /v1/admin/orders/:number/fulfillments|refunds|cancel|notes`
+- `GET|POST /v1/admin/products`, `PATCH /v1/admin/products/:id`, `PATCH /v1/admin/variants/:id`
+- `GET|POST /v1/admin/batches`, `PATCH /v1/admin/allocations/:id`, `POST /v1/admin/batches/:id/deplete`
+- `GET /v1/admin/inventory`
+- `GET|POST /v1/admin/coupons`, `PATCH /v1/admin/coupons/:id`
+- `GET|POST /v1/admin/staff`, `GET /v1/admin/audit/:entityType/:entityId`
+
+Admin web: `/admin` (dashboard), `/admin/orders`, `/admin/orders/[number]`, `/admin/products`, `/admin/products/new`, `/admin/batches`, `/admin/inventory`, `/admin/coupons`.
+
+Seeded admin logins (dev only): `owner@rangxay.local` / `owner12345`, `staff@rangxay.local` / `staff12345`.
+
+Phase 5 subscription & search routes:
+
+- `POST /v1/subscriptions` (subscribe), `GET /v1/subscriptions`, `GET /v1/subscriptions/:id`
+- `POST /v1/subscriptions/:id/{skip|pause|resume|items|reschedule|cancel|payment-method}`
+- `GET /v1/search?q=...` (full-text, Vietnamese accent-folding + typo tolerance)
+- `GET /v1/admin/subscriptions`, `GET /v1/admin/subscriptions/metrics`, `POST /v1/admin/subscriptions/:id/retry`
+
+Web routes: `/account/subscriptions`, `/account/subscriptions/[id]`, PDP subscribe option, `⌘K` search palette, `/admin/subscriptions`.
+
+### Recurring billing
+
+The worker (`pnpm --filter @rangxay/api dev:worker`) runs an hourly
+`process-due-subscriptions` sweep. Idempotency is enforced twice: the worker
+fans out one job per subscription, and each cycle is claimed via
+`UNIQUE (subscription_id, cycle_number)` — a cron that runs twice still bills
+once. Failed charges enter dunning (retry after 3/5/7 days, cancel on the 4th
+failure); an out-of-stock cycle defers 24h without charging. Billing dates are
+computed by the pure `nextBillingDate()` against an injectable `Clock`, so the
+whole engine is testable by advancing a `FakeClock`.
+
+## Payment flow (webhook is the source of truth)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as NestJS API
+    participant P as Provider (Stripe-style)
+    participant W as Worker
+
+    C->>A: POST /v1/orders (Idempotency-Key)
+    Note over A: TX: reserve (FOR UPDATE), price, consume coupon,<br/>insert order + items + event, mark cart converted
+    A->>P: create payment intent (after commit)
+    A-->>C: 201 { order, payment.clientSecret }
+    C->>P: confirm card payment
+    P-->>A: webhook payment_intent.succeeded  (SOURCE OF TRUTH)
+    Note over A: verify signature (raw body) → dedupe on event id<br/>→ TX lock order row → held→committed → status=paid<br/>→ append event
+    A->>W: enqueue send-order-confirmation (after commit)
+    C->>A: GET /v1/orders/:number
+    A-->>C: status: paid
+
+    Note over A,W: expiry race — hold expires at 900s, payment webhook at 901s:<br/>onPaid sees cancelled/expired → enqueue auto-refund, never drops payment
+```
 
 ## Thứ tự đọc
 

@@ -349,6 +349,42 @@ export class CatalogRepository {
     return rows[0];
   }
 
+  async search(query: string, limit = 8) {
+    // Full-text (search_vector) with a trigram/unaccent fallback so "cau dat"
+    // matches "Cầu Đất" and typos still surface results.
+    const rows = await sql.unsafe<
+      Array<{ id: string; slug: string; name: string; origin: string | null; price_from_vnd: number; image_url: string | null }>
+    >(
+      `
+      SELECT
+        p.id, p.slug, p.name, p.origin,
+        COALESCE(MIN(v.price_vnd), 0)::int AS price_from_vnd,
+        (SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC LIMIT 1) AS image_url
+      FROM products p
+      JOIN variants v ON v.product_id = p.id AND v.is_active
+      WHERE p.status = 'active'
+        AND (
+          p.search_vector @@ plainto_tsquery('simple', rx_immutable_unaccent($1))
+          OR rx_immutable_unaccent(p.name) ILIKE '%' || rx_immutable_unaccent($1) || '%'
+          OR similarity(p.name, $1) > 0.2
+        )
+      GROUP BY p.id
+      ORDER BY ts_rank(p.search_vector, plainto_tsquery('simple', rx_immutable_unaccent($1))) DESC,
+               similarity(p.name, $1) DESC
+      LIMIT $2
+      `,
+      [query, limit]
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      origin: row.origin,
+      priceFromVnd: row.price_from_vnd,
+      imageUrl: row.image_url
+    }));
+  }
+
   async listCollections(): Promise<Collection[]> {
     return sql.unsafe<Collection[]>(
       `

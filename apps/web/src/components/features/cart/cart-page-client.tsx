@@ -110,9 +110,13 @@ export function CartPageClient() {
           <span>{cart.itemCount} item</span>
           <strong>{formatVnd(cart.subtotalVnd)}</strong>
         </div>
-        <button className="button" type="button" disabled={cart.items.some((item) => item.availability !== "ok")}>
+        <Link
+          className={`button${cart.items.some((item) => item.availability !== "ok") ? " disabled" : ""}`}
+          href="/checkout"
+          aria-disabled={cart.items.some((item) => item.availability !== "ok")}
+        >
           Checkout
-        </button>
+        </Link>
         <button className="button secondary" type="button" onClick={() => clearMutation.mutate()}>
           Xoa gio hang
         </button>

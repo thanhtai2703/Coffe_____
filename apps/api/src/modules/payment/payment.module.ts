@@ -10,6 +10,6 @@ import { PaymentService } from "./payment.service.js";
   imports: [CommerceDataModule],
   controllers: [PaymentController],
   providers: [PaymentProvider, PaymentRepository, PaymentService, JobQueue],
-  exports: [PaymentService]
+  exports: [PaymentService, PaymentRepository, PaymentProvider]
 })
 export class PaymentModule {}

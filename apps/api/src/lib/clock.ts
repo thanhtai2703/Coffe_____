@@ -14,3 +14,19 @@ export class SystemClock extends Clock {
     return new Date();
   }
 }
+
+/** Test/worker clock that can be set and advanced. Not injected in production. */
+export class FakeClock extends Clock {
+  constructor(private t: Date) {
+    super();
+  }
+  now(): Date {
+    return this.t;
+  }
+  setTo(t: Date): void {
+    this.t = t;
+  }
+  advance(ms: number): void {
+    this.t = new Date(this.t.getTime() + ms);
+  }
+}

@@ -1,4 +1,10 @@
-import { validateCoupon, eligibleItems, type Coupon, type CouponError } from "./coupon.js";
+import {
+  validateCoupon,
+  eligibleItems,
+  type Coupon,
+  type CouponContextItem,
+  type CouponError
+} from "./coupon.js";
 import { allocate } from "./money.js";
 
 export type PricingItem = {
@@ -72,8 +78,13 @@ export function computePricing(input: PricingInput): PricingResult {
   const now = input.now ?? new Date();
 
   // 1 + 2
-  const lineSubtotals = input.items.map((item) => item.unitPriceVnd * item.quantity);
-  const subtotalVnd = lineSubtotals.reduce((a, b) => a + b, 0);
+  const contextItems: CouponContextItem[] = input.items.map((item) => ({
+    variantId: item.variantId,
+    productId: item.productId,
+    collectionIds: item.collectionIds,
+    lineSubtotalVnd: item.unitPriceVnd * item.quantity
+  }));
+  const subtotalVnd = contextItems.reduce((a, b) => a + b.lineSubtotalVnd, 0);
 
   // 3 + 4
   let discountVnd = 0;
@@ -84,12 +95,7 @@ export function computePricing(input: PricingInput): PricingResult {
   if (input.coupon) {
     const check = validateCoupon(input.coupon, {
       subtotalVnd,
-      items: input.items.map((item, i) => ({
-        variantId: item.variantId,
-        productId: item.productId,
-        collectionIds: item.collectionIds,
-        lineSubtotalVnd: lineSubtotals[i]
-      })),
+      items: contextItems,
       now,
       priorRedemptionsForUser: input.couponPriorRedemptionsForUser ?? 0
     });
@@ -114,31 +120,27 @@ export function computePricing(input: PricingInput): PricingResult {
   // 5 — allocate the total discount across only the eligible lines.
   const eligibleVariantIds = new Set(
     input.coupon && couponApplied
-      ? eligibleItems(
-          input.coupon,
-          input.items.map((item, i) => ({
-            variantId: item.variantId,
-            productId: item.productId,
-            collectionIds: item.collectionIds,
-            lineSubtotalVnd: lineSubtotals[i]
-          }))
-        ).map((item) => item.variantId)
+      ? eligibleItems(input.coupon, contextItems).map((item) => item.variantId)
       : []
   );
 
-  const eligibleWeights = input.items.map((item, i) =>
-    eligibleVariantIds.has(item.variantId) ? lineSubtotals[i] : 0
+  const eligibleWeights = contextItems.map((item) =>
+    eligibleVariantIds.has(item.variantId) ? item.lineSubtotalVnd : 0
   );
   const lineDiscounts = allocate(discountVnd, eligibleWeights);
 
-  const lines: PricingLine[] = input.items.map((item, i) => ({
-    variantId: item.variantId,
-    quantity: item.quantity,
-    unitPriceVnd: item.unitPriceVnd,
-    subtotalVnd: lineSubtotals[i],
-    discountVnd: lineDiscounts[i],
-    totalVnd: lineSubtotals[i] - lineDiscounts[i]
-  }));
+  const lines: PricingLine[] = input.items.map((item, i) => {
+    const subtotal = contextItems[i]!.lineSubtotalVnd;
+    const discount = lineDiscounts[i] ?? 0;
+    return {
+      variantId: item.variantId,
+      quantity: item.quantity,
+      unitPriceVnd: item.unitPriceVnd,
+      subtotalVnd: subtotal,
+      discountVnd: discount,
+      totalVnd: subtotal - discount
+    };
+  });
 
   // 6
   const netSubtotal = subtotalVnd - discountVnd;

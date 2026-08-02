@@ -8,6 +8,7 @@ const envSchema = z.object({
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   JWT_SECRET: z.string().min(32).default("dev-secret-change-me-dev-secret-change-me"),
   PAYMENT_WEBHOOK_SECRET: z.string().min(8).default("whsec_dev_change_me"),
+  REVALIDATE_SECRET: z.string().default("dev-revalidate-secret"),
   COOKIE_SECURE: z.coerce.boolean().default(false)
 });
 

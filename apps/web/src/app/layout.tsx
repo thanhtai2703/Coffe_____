@@ -4,6 +4,7 @@ import { Providers } from "@/app/providers";
 import { AuthNav } from "@/components/features/auth/auth-nav";
 import { CartBadge } from "@/components/features/cart/cart-badge";
 import { CartDrawer } from "@/components/features/cart/cart-drawer";
+import { SearchPalette } from "@/components/features/search/search-palette";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -30,6 +31,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   <Link href="/products">Products</Link>
                   <Link href="/collections/all">Collections</Link>
                   <Link href="/collections/light-roast">Light roast</Link>
+                  <Link href="/orders">Don hang</Link>
+                  <Link href="/account/subscriptions">Đăng ký</Link>
+                  <SearchPalette />
                   <AuthNav />
                   <CartBadge />
                 </nav>
@@ -40,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <footer className="site-footer">
               <div className="site-bar">
                 <span>Rang theo lo nho</span>
-                <span className="muted">Phase 2 cart</span>
+                <span className="muted">Phase 3 checkout</span>
               </div>
             </footer>
           </div>
