@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Redis } from "ioredis";
 import { env } from "../config/env.js";
+import { log } from "./log.js";
 
 export type JobName =
   | "send-order-confirmation"
@@ -22,7 +23,7 @@ export class JobQueue {
   constructor() {
     this.redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, lazyConnect: true });
     this.redis.connect().catch((err) => {
-      console.error(JSON.stringify({ level: "warn", message: "job queue redis unavailable", error: String(err) }));
+      log.warn("job queue redis unavailable", { error: String(err) });
     });
   }
 
@@ -31,7 +32,7 @@ export class JobQueue {
       await this.redis.rpush(this.key, JSON.stringify({ name, payload, enqueuedAt: Date.now() }));
     } catch (err) {
       // Never fail the caller because the queue is down; log and move on.
-      console.error(JSON.stringify({ level: "error", message: "enqueue failed", name, error: String(err) }));
+      log.error("enqueue failed", { name, error: String(err) });
     }
   }
 

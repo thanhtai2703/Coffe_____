@@ -13,7 +13,7 @@ export class PaymentController {
   @Post("webhooks/stripe")
   @HttpCode(200)
   async webhook(@Req() request: Request, @Headers("stripe-signature") signature: string | undefined) {
-    // Needs the RAW body (rawBody: true is enabled in main.ts) so the HMAC
+    // Needs the RAW body (rawBody: true is enabled in bootstrap.ts) so the HMAC
     // matches exactly what the provider signed. A JSON-parsed body would not.
     const raw = (request as Request & { rawBody?: Buffer }).rawBody ?? Buffer.from(JSON.stringify(request.body));
     return this.payments.handleWebhook(raw, signature);

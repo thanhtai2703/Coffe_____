@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from "@nestjs/co
 import type { Response } from "express";
 import { ErrorCode } from "@rangxay/contracts";
 import { DomainError } from "../../lib/domain-error.js";
+import { log } from "../../lib/log.js";
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -35,7 +36,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    console.error(JSON.stringify({ level: "error", requestId, error: String(exception) }));
+    log.error("unhandled exception", { requestId, error: String(exception) });
     response.status(500).json({
       error: {
         code: ErrorCode.CONFLICT,

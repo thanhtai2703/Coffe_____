@@ -3,16 +3,21 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module.js";
 import { sqlClient as sql } from "./db/client.js";
 import { JobQueue } from "./lib/job-queue.js";
+import { log, setServiceName } from "./lib/log.js";
 import { SubscriptionBillingService } from "./modules/subscription/subscription-billing.service.js";
 
 const RELEASE_INTERVAL_MS = 60_000;
 const SUBSCRIPTION_INTERVAL_MS = 60 * 60 * 1000; // hourly, so failures surface early
 
+setServiceName("worker");
+
 const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
 const billing = app.get(SubscriptionBillingService);
 const queue = new JobQueue();
 
-log("worker started", { jobs: ["release-expired-reservations", "process-due-subscriptions", "email-consumer"] });
+log.info("worker started", {
+  jobs: ["release-expired-reservations", "process-due-subscriptions", "email-consumer"]
+});
 
 async function releaseExpired(): Promise<void> {
   const released = await sql.unsafe<Array<{ order_id: string }>>(
@@ -33,7 +38,10 @@ async function releaseExpired(): Promise<void> {
       [order.id]
     );
   }
-  log("released expired reservations", { released: released.length, expiredOrders: expired.length });
+  log.info("released expired reservations", {
+    released: released.length,
+    expiredOrders: expired.length
+  });
 }
 
 /**
@@ -43,7 +51,7 @@ async function releaseExpired(): Promise<void> {
 async function processSubscriptions(): Promise<void> {
   const results = await billing.processDue(100);
   if (results.length > 0) {
-    log("processed due subscriptions", {
+    log.info("processed due subscriptions", {
       count: results.length,
       outcomes: results.map((r) => r.outcome.result)
     });
@@ -57,13 +65,13 @@ async function consumeJobs(): Promise<void> {
     case "send-order-confirmation":
     case "send-payment-failed":
     case "send-refund":
-      log("email job", { name: job.name, ...job.payload });
+      log.info("email job", { name: job.name, ...job.payload });
       break;
     case "auto-refund":
-      log("auto-refund job", { ...job.payload });
+      log.info("auto-refund job", { ...job.payload });
       break;
     default:
-      log("unknown job", { job });
+      log.info("unknown job", { job });
   }
 }
 
@@ -78,20 +86,18 @@ let lastSubscriptions = 0;
     const now = Date.now();
     if (now - lastRelease >= RELEASE_INTERVAL_MS) {
       lastRelease = now;
-      await releaseExpired().catch((err) => log("releaseExpired failed", { error: String(err) }, "error"));
+      await releaseExpired().catch((err) => log.error("releaseExpired failed", { error: String(err) }));
     }
     if (now - lastSubscriptions >= SUBSCRIPTION_INTERVAL_MS) {
       lastSubscriptions = now;
-      await processSubscriptions().catch((err) => log("processSubscriptions failed", { error: String(err) }, "error"));
+      await processSubscriptions().catch((err) =>
+        log.error("processSubscriptions failed", { error: String(err) })
+      );
     }
-    await consumeJobs().catch((err) => log("consumeJobs failed", { error: String(err) }, "error"));
+    await consumeJobs().catch((err) => log.error("consumeJobs failed", { error: String(err) }));
   }
   await queue.close();
   await app.close();
   await sql.end();
-  log("worker stopped", {});
+  log.info("worker stopped");
 })();
-
-function log(message: string, extra: Record<string, unknown>, level = "info") {
-  console.log(JSON.stringify({ level, message, ...extra }));
-}

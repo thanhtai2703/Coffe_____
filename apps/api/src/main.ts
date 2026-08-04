@@ -1,26 +1,17 @@
-import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
-import { ApiExceptionFilter } from "./common/filters/api-exception.filter.js";
-import { RequestIdInterceptor } from "./common/interceptors/request-id.interceptor.js";
+import { createService } from "./bootstrap.js";
 import { env } from "./config/env.js";
-import { AppModule } from "./app.module.js";
+import { isHttpService } from "./config/services.js";
+import { SERVICE_MODULES } from "./services/registry.js";
 
-const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
+/**
+ * Universal entrypoint: SERVICE_NAME decides which modules this process loads.
+ * Unset means the monolith, so running the API exactly as before still works.
+ */
+const name = env.SERVICE_NAME ?? "monolith";
 
-app.setGlobalPrefix("v1");
-app.useGlobalFilters(new ApiExceptionFilter());
-app.useGlobalInterceptors(new RequestIdInterceptor());
-app.enableCors({
-  origin: env.WEB_ORIGIN,
-  credentials: true
-});
+if (!isHttpService(name)) {
+  console.error(`SERVICE_NAME=${name} does not serve HTTP. Run worker.ts instead.`);
+  process.exit(1);
+}
 
-await app.listen(env.PORT);
-
-console.log(
-  JSON.stringify({
-    level: "info",
-    message: "api started",
-    port: env.PORT
-  })
-);
+await createService(name, SERVICE_MODULES[name]);

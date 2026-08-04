@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { log } from "./log.js";
 
 /**
  * Ask the Next.js app to revalidate an ISR cache tag after an admin edit, so
@@ -13,6 +14,6 @@ export async function revalidateTag(tag: string): Promise<void> {
       body: JSON.stringify({ tag, secret: env.REVALIDATE_SECRET })
     });
   } catch (err) {
-    console.error(JSON.stringify({ level: "warn", message: "revalidate failed", tag, error: String(err) }));
+    log.warn("revalidate failed", { tag, error: String(err) });
   }
 }
